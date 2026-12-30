@@ -1,0 +1,10 @@
+services:
+  postgres:
+    image: postgres:17
+    env_file: .env
+    volumes:
+      - postgres_datos:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  postgres_datos:
