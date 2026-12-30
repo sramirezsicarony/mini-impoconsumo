@@ -1,0 +1,173 @@
+openapi: 3.0.3
+info:
+  title: API simulada de Tarifas
+  version: 1.0.0
+  description: 'Imita el servicio externo que entrega la tarifa del impuesto. Los valores son ficticios.
+
+
+    Cálculo en Declaraciones: impuesto = grado de alcohol x cantidad x valor por grado, redondeado a pesos.'
+servers:
+  - url: http://localhost:9001
+    description: Local
+security:
+  - apiKey: []
+paths:
+  /v1/tarifas/{unidad}:
+    get:
+      tags:
+        - Tarifas
+      summary: Consultar la tarifa
+      operationId: consultarTarifa
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: unidad
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - cajas
+              - botellas
+              - litros
+            example: cajas
+      responses:
+        '200':
+          description: Tarifa vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tarifa'
+        '401':
+          description: Falta la clave o no es válida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: No autorizado.
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '429':
+          $ref: '#/components/responses/LimiteDeUso'
+        '500':
+          description: Falla provocada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Error interno.
+  /admin/modo:
+    put:
+      tags:
+        - Fallas a propósito
+      summary: Cambiar el comportamiento de la API
+      operationId: cambiarModo
+      description: Solo para pruebas. El modo se mantiene hasta que se cambie.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Modo'
+      security: []
+      responses:
+        '200':
+          description: Modo activo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Modo'
+  /health:
+    get:
+      tags:
+        - Operación
+      summary: Revisar si el servicio está encendido
+      operationId: salud
+      security: []
+      responses:
+        '200':
+          description: El servicio responde.
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: No encontrado.
+    Tarifa:
+      type: object
+      required:
+        - unidad
+        - valor_por_grado
+        - moneda
+        - vigente_desde
+      properties:
+        unidad:
+          type: string
+          example: cajas
+        valor_por_grado:
+          type: integer
+          example: 555
+        moneda:
+          type: string
+          example: COP
+        vigente_desde:
+          type: string
+          format: date
+          example: '2026-01-01'
+    Modo:
+      type: object
+      required:
+        - modo
+      properties:
+        modo:
+          type: string
+          enum:
+            - normal
+            - lento
+            - limite_429
+            - error_500
+          example: error_500
+  responses:
+    NoEncontrado:
+      description: El recurso no existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No encontrado.
+    LimiteDeUso:
+      description: Se superó el límite de uso.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Demasiadas solicitudes.
+      headers:
+        Retry-After:
+          description: Segundos que hay que esperar antes de reintentar.
+          schema:
+            type: integer
+            example: 30
+  parameters:
+    IdSolicitud:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: ID que sigue la solicitud por todos los servicios. Lo asigna el Gateway.
+      schema:
+        type: string
+        example: req-789
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key

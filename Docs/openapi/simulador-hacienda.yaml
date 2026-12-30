@@ -1,0 +1,412 @@
+openapi: 3.0.3
+info:
+  title: API simulada de Hacienda
+  version: 1.0.0
+  description: Imita a la entidad que autoriza el transporte. Recibe la solicitud y responde después por webhook
+    firmado al servicio de Tornaguías.
+servers:
+  - url: http://localhost:9002
+    description: Local
+security:
+  - oauth2: []
+paths:
+  /oauth/token:
+    post:
+      tags:
+        - Autenticación
+      summary: Obtener un token
+      operationId: obtenerToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - grant_type
+                - client_id
+                - client_secret
+              properties:
+                grant_type:
+                  type: string
+                  enum:
+                    - client_credentials
+                  example: client_credentials
+                client_id:
+                  type: string
+                  example: mini-impoconsumo
+                client_secret:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Token emitido.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - access_token
+                  - token_type
+                  - expires_in
+                properties:
+                  access_token:
+                    type: string
+                    example: hac-token
+                  token_type:
+                    type: string
+                    example: Bearer
+                  expires_in:
+                    type: integer
+                    example: 300
+        '401':
+          description: Credenciales incorrectas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: string
+                    example: invalid_client
+  /v1/solicitudes:
+    post:
+      tags:
+        - Solicitudes
+      summary: Enviar una solicitud
+      operationId: enviarSolicitud
+      description: Si se repite la misma `referencia`, devuelve la solicitud que ya existe en vez de crear otra.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaSolicitud'
+      responses:
+        '202':
+          description: Recibida; la respuesta llega por webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Solicitud'
+              example:
+                radicado: HAC-88421
+                referencia: TOR-2026-000008
+                estado: EN_TRAMITE
+                motivo: null
+                actualizada_en: '2026-12-30T17:36:10-05:00'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '422':
+          $ref: '#/components/responses/DatosInvalidos'
+        '429':
+          $ref: '#/components/responses/LimiteDeUso'
+        '500':
+          description: Falla provocada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Error interno.
+    get:
+      tags:
+        - Solicitudes
+      summary: Buscar por referencia
+      operationId: buscarSolicitud
+      description: Sirve para conciliar cuando no se sabe si la solicitud llegó.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: referencia
+          in: query
+          description: Número de la tornaguía.
+          schema:
+            type: string
+            example: TOR-2026-000008
+          required: true
+      responses:
+        '200':
+          description: Solicitudes encontradas; vacío si no hay.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Solicitud'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '429':
+          $ref: '#/components/responses/LimiteDeUso'
+        '500':
+          description: Falla provocada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Error interno.
+  /v1/solicitudes/{radicado}:
+    get:
+      tags:
+        - Solicitudes
+      summary: Consultar el estado
+      operationId: consultarSolicitud
+      description: Sirve para conciliar cuando el webhook no llega.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: radicado
+          in: path
+          required: true
+          description: Radicado que entregó Hacienda.
+          schema:
+            type: string
+            example: HAC-88421
+      responses:
+        '200':
+          description: Estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Solicitud'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '429':
+          $ref: '#/components/responses/LimiteDeUso'
+        '500':
+          description: Falla provocada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Error interno.
+  /admin/modo:
+    put:
+      tags:
+        - Fallas a propósito
+      summary: Cambiar el comportamiento de la API
+      operationId: cambiarModo
+      description: Solo para pruebas. El modo se mantiene hasta que se cambie.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Modo'
+      security: []
+      responses:
+        '200':
+          description: Modo activo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Modo'
+  /health:
+    get:
+      tags:
+        - Operación
+      summary: Revisar si el servicio está encendido
+      operationId: salud
+      security: []
+      responses:
+        '200':
+          description: El servicio responde.
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: No encontrado.
+    ErrorValidacion:
+      type: object
+      required:
+        - message
+        - errors
+      properties:
+        message:
+          type: string
+          example: Los datos no son válidos.
+        errors:
+          type: object
+          description: Cada campo con sus errores.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            cantidad:
+              - La cantidad debe ser mayor que cero.
+    NuevaSolicitud:
+      type: object
+      required:
+        - referencia
+        - solicitante
+        - producto
+        - fabricante
+        - grado_alcohol
+        - cantidad
+        - unidad
+        - origen
+        - destino
+        - placa
+        - impuesto_liquidado
+      properties:
+        referencia:
+          type: string
+          example: TOR-2026-000008
+        solicitante:
+          type: string
+          example: Ana Gómez
+        producto:
+          type: string
+          example: Cerveza Ejemplo
+        fabricante:
+          type: string
+          example: Cervecería Ejemplo S.A.
+        grado_alcohol:
+          type: number
+          example: 4.5
+        cantidad:
+          type: integer
+          minimum: 1
+          example: 100
+        unidad:
+          type: string
+          example: cajas
+        origen:
+          type: string
+          example: Armenia, Quindío
+        destino:
+          type: string
+          example: Pereira, Risaralda
+        placa:
+          type: string
+          example: ABC123
+        impuesto_liquidado:
+          type: integer
+          example: 249750
+    Solicitud:
+      type: object
+      required:
+        - radicado
+        - referencia
+        - estado
+        - actualizada_en
+      properties:
+        radicado:
+          type: string
+          example: HAC-88421
+        referencia:
+          type: string
+          example: TOR-2026-000008
+        estado:
+          type: string
+          enum:
+            - EN_TRAMITE
+            - AUTORIZADA
+            - NEGADA
+          description: Estados propios de Hacienda.
+          example: AUTORIZADA
+        motivo:
+          type: string
+          nullable: true
+          example: Documentación completa
+        actualizada_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:40:00-05:00'
+    Modo:
+      type: object
+      required:
+        - modo
+      properties:
+        modo:
+          type: string
+          enum:
+            - normal
+            - lento
+            - limite_429
+            - error_500
+            - webhook_duplicado
+            - webhook_desordenado
+            - firma_falsa
+            - webhook_perdido
+          example: error_500
+        resultado:
+          type: string
+          enum:
+            - AUTORIZADA
+            - NEGADA
+          description: Cómo responde Hacienda a las nuevas solicitudes.
+          example: AUTORIZADA
+  responses:
+    NoAutenticado:
+      description: Falta el token, está vencido o fue alterado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No autenticado.
+    NoEncontrado:
+      description: El recurso no existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No encontrado.
+    DatosInvalidos:
+      description: Faltan datos o no cumplen las validaciones.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorValidacion'
+    LimiteDeUso:
+      description: Se superó el límite de uso.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Demasiadas solicitudes.
+      headers:
+        Retry-After:
+          description: Segundos que hay que esperar antes de reintentar.
+          schema:
+            type: integer
+            example: 30
+  parameters:
+    IdSolicitud:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: ID que sigue la solicitud por todos los servicios. Lo asigna el Gateway.
+      schema:
+        type: string
+        example: req-789
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth/token
+          scopes: {}

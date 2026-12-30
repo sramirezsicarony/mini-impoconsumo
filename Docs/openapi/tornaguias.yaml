@@ -1,0 +1,320 @@
+openapi: 3.0.3
+info:
+  title: API de Tornaguías
+  version: 1.0.0
+  description: 'Tramita ante Hacienda el permiso para transportar la mercancía.
+
+
+    No tiene una ruta para crear tornaguías: se crean al recibir el evento `DeclaracionPresentada`.
+
+
+    Traducción de estados de Hacienda: EN_TRAMITE = ENVIADA, AUTORIZADA = APROBADA, NEGADA = RECHAZADA.'
+servers:
+  - url: http://localhost:8003
+    description: Local
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/tornaguias:
+    get:
+      tags:
+        - Tornaguías
+      summary: Listar tornaguías
+      operationId: listarTornaguias
+      description: Un contribuyente ve solo las suyas; un funcionario ve todas.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: estado
+          in: query
+          description: Filtra por estado.
+          schema:
+            type: string
+            enum:
+              - PENDIENTE
+              - ENVIADA
+              - APROBADA
+              - RECHAZADA
+            description: 'PENDIENTE: creada, sin enviar. ENVIADA: Hacienda la recibió.'
+            example: APROBADA
+        - name: numero_declaracion
+          in: query
+          description: Busca la tornaguía de una declaración.
+          schema:
+            type: string
+            example: DEC-2026-000015
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Página de tornaguías.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tornaguia'
+                  meta:
+                    $ref: '#/components/schemas/Paginacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+  /api/v1/tornaguias/{numero}:
+    get:
+      tags:
+        - Tornaguías
+      summary: Consultar una tornaguía
+      operationId: consultarTornaguia
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: numero
+          in: path
+          required: true
+          description: Número de la tornaguía.
+          schema:
+            type: string
+            example: TOR-2026-000008
+      responses:
+        '200':
+          description: La tornaguía.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Tornaguia'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /api/v1/webhooks/hacienda:
+    post:
+      tags:
+        - Webhooks
+      summary: Recibir la respuesta de Hacienda
+      operationId: webhookHacienda
+      description: 'La llama Hacienda, no un usuario. No usa JWT: se protege con la firma.
+
+
+        La firma es HMAC-SHA256 de `fecha + "." + cuerpo` tal como llegó, con un secreto compartido.'
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: X-Hacienda-Timestamp
+          in: header
+          required: true
+          description: Fecha en segundos (Unix).
+          schema:
+            type: string
+            example: '1798670400'
+        - name: X-Hacienda-Signature
+          in: header
+          required: true
+          description: Firma en hexadecimal.
+          schema:
+            type: string
+            example: 5d41402abc4b2a76...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookHacienda'
+      security: []
+      responses:
+        '200':
+          description: Recibido. También responde 200 si ya se había procesado.
+        '400':
+          description: El cuerpo no se puede leer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Solicitud mal formada.
+        '401':
+          description: La firma falta o no coincide, o la fecha es muy antigua.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: No autorizado.
+  /up:
+    get:
+      tags:
+        - Operación
+      summary: Revisar si el servicio está encendido
+      operationId: salud
+      security: []
+      responses:
+        '200':
+          description: El servicio responde.
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: No encontrado.
+    Paginacion:
+      type: object
+      required:
+        - current_page
+        - per_page
+        - total
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 15
+        total:
+          type: integer
+          example: 42
+    Tornaguia:
+      type: object
+      required:
+        - numero
+        - numero_declaracion
+        - estado
+        - origen
+        - destino
+        - placa_vehiculo
+        - creada_en
+      properties:
+        numero:
+          type: string
+          example: TOR-2026-000008
+        numero_declaracion:
+          type: string
+          example: DEC-2026-000015
+        estado:
+          type: string
+          enum:
+            - PENDIENTE
+            - ENVIADA
+            - APROBADA
+            - RECHAZADA
+          description: 'PENDIENTE: creada, sin enviar. ENVIADA: Hacienda la recibió.'
+          example: APROBADA
+        radicado_hacienda:
+          type: string
+          nullable: true
+          example: HAC-88421
+        motivo:
+          type: string
+          nullable: true
+          example: Documentación completa
+        origen:
+          type: string
+          example: Armenia, Quindío
+        destino:
+          type: string
+          example: Pereira, Risaralda
+        placa_vehiculo:
+          type: string
+          example: ABC123
+        creada_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:36:00-05:00'
+        respondida_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:40:00-05:00'
+          nullable: true
+    WebhookHacienda:
+      type: object
+      required:
+        - id_evento
+        - radicado
+        - referencia
+        - estado
+        - ocurrido_en
+      properties:
+        id_evento:
+          type: string
+          description: Sirve para reconocer un webhook repetido.
+          example: evt-501
+        radicado:
+          type: string
+          example: HAC-88421
+        referencia:
+          type: string
+          description: Número de la tornaguía.
+          example: TOR-2026-000008
+        estado:
+          type: string
+          enum:
+            - EN_TRAMITE
+            - AUTORIZADA
+            - NEGADA
+          description: Estados propios de Hacienda.
+          example: AUTORIZADA
+        motivo:
+          type: string
+          nullable: true
+          example: Documentación completa
+        ocurrido_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:40:00-05:00'
+  responses:
+    NoAutenticado:
+      description: Falta el token, está vencido o fue alterado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No autenticado.
+    SinPermiso:
+      description: El token es válido, pero no permite esta acción o el recurso es de otra persona.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No tiene permiso para esta acción.
+    NoEncontrado:
+      description: El recurso no existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No encontrado.
+  parameters:
+    IdSolicitud:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: ID que sigue la solicitud por todos los servicios. Lo asigna el Gateway.
+      schema:
+        type: string
+        example: req-789
+    Pagina:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

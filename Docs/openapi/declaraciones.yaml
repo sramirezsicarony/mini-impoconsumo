@@ -1,0 +1,428 @@
+openapi: 3.0.3
+info:
+  title: API de Declaraciones
+  version: 1.0.0
+  description: 'Recibe declaraciones, calcula el impuesto y muestra su estado.
+
+
+    El número, el estado y el impuesto los pone el sistema, nunca el cliente. El dueño de la declaración sale del
+    token.'
+servers:
+  - url: http://localhost:8001
+    description: Local
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/declaraciones:
+    post:
+      tags:
+        - Declaraciones
+      summary: Crear una declaración
+      operationId: crearDeclaracion
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaDeclaracion'
+      responses:
+        '201':
+          description: Creada en estado BORRADOR.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Declaracion'
+          headers:
+            Location:
+              description: Ruta de la declaración creada.
+              schema:
+                type: string
+                example: /api/v1/declaraciones/DEC-2026-000015
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '422':
+          $ref: '#/components/responses/DatosInvalidos'
+    get:
+      tags:
+        - Declaraciones
+      summary: Listar declaraciones
+      operationId: listarDeclaraciones
+      description: Un contribuyente ve solo las suyas; un funcionario ve todas.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: estado
+          in: query
+          description: Filtra por estado.
+          schema:
+            type: string
+            enum:
+              - BORRADOR
+              - PRESENTADA
+              - APROBADA
+              - RECHAZADA
+            example: PRESENTADA
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Página de declaraciones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Declaracion'
+                  meta:
+                    $ref: '#/components/schemas/Paginacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '422':
+          $ref: '#/components/responses/DatosInvalidos'
+  /api/v1/declaraciones/{numero}:
+    get:
+      tags:
+        - Declaraciones
+      summary: Consultar una declaración
+      operationId: consultarDeclaracion
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: numero
+          in: path
+          required: true
+          description: Número de la declaración.
+          schema:
+            type: string
+            example: DEC-2026-000015
+      responses:
+        '200':
+          description: La declaración.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Declaracion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /api/v1/declaraciones/{numero}/presentar:
+    post:
+      tags:
+        - Declaraciones
+      summary: Presentar una declaración
+      operationId: presentarDeclaracion
+      description: 'Verifica que el contribuyente esté activo, consulta la tarifa, calcula el impuesto y publica
+        `DeclaracionPresentada`.
+
+
+        Devuelve 409 si no está en BORRADOR o si el contribuyente está inactivo.'
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: numero
+          in: path
+          required: true
+          description: Número de la declaración.
+          schema:
+            type: string
+            example: DEC-2026-000015
+      responses:
+        '200':
+          description: Presentada, con el impuesto calculado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Declaracion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+  /up:
+    get:
+      tags:
+        - Operación
+      summary: Revisar si el servicio está encendido
+      operationId: salud
+      security: []
+      responses:
+        '200':
+          description: El servicio responde.
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: No encontrado.
+    ErrorValidacion:
+      type: object
+      required:
+        - message
+        - errors
+      properties:
+        message:
+          type: string
+          example: Los datos no son válidos.
+        errors:
+          type: object
+          description: Cada campo con sus errores.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            cantidad:
+              - La cantidad debe ser mayor que cero.
+    Paginacion:
+      type: object
+      required:
+        - current_page
+        - per_page
+        - total
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 15
+        total:
+          type: integer
+          example: 42
+    NuevaDeclaracion:
+      type: object
+      required:
+        - nombre_declarante
+        - correo_declarante
+        - producto
+        - fabricante
+        - grado_alcohol
+        - cantidad
+        - unidad
+        - origen
+        - destino
+        - placa_vehiculo
+      properties:
+        nombre_declarante:
+          type: string
+          maxLength: 150
+          example: Ana Gómez
+        correo_declarante:
+          type: string
+          format: email
+          example: ana@example.com
+        producto:
+          type: string
+          maxLength: 150
+          example: Cerveza Ejemplo
+        fabricante:
+          type: string
+          maxLength: 150
+          example: Cervecería Ejemplo S.A.
+        grado_alcohol:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Porcentaje de alcohol.
+          example: 4.5
+        cantidad:
+          type: integer
+          minimum: 1
+          example: 100
+        unidad:
+          type: string
+          enum:
+            - cajas
+            - botellas
+            - litros
+          example: cajas
+        origen:
+          type: string
+          maxLength: 200
+          example: Armenia, Quindío
+        destino:
+          type: string
+          maxLength: 200
+          example: Pereira, Risaralda
+        placa_vehiculo:
+          type: string
+          pattern: ^[A-Z]{3}[0-9]{3}$
+          example: ABC123
+    Declaracion:
+      type: object
+      required:
+        - numero
+        - estado
+        - nombre_declarante
+        - correo_declarante
+        - producto
+        - fabricante
+        - grado_alcohol
+        - cantidad
+        - unidad
+        - origen
+        - destino
+        - placa_vehiculo
+        - impuesto
+        - creada_en
+      properties:
+        numero:
+          type: string
+          example: DEC-2026-000015
+        estado:
+          type: string
+          enum:
+            - BORRADOR
+            - PRESENTADA
+            - APROBADA
+            - RECHAZADA
+          example: PRESENTADA
+        nombre_declarante:
+          type: string
+          maxLength: 150
+          example: Ana Gómez
+        correo_declarante:
+          type: string
+          format: email
+          example: ana@example.com
+        producto:
+          type: string
+          maxLength: 150
+          example: Cerveza Ejemplo
+        fabricante:
+          type: string
+          maxLength: 150
+          example: Cervecería Ejemplo S.A.
+        grado_alcohol:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Porcentaje de alcohol.
+          example: 4.5
+        cantidad:
+          type: integer
+          minimum: 1
+          example: 100
+        unidad:
+          type: string
+          enum:
+            - cajas
+            - botellas
+            - litros
+          example: cajas
+        origen:
+          type: string
+          maxLength: 200
+          example: Armenia, Quindío
+        destino:
+          type: string
+          maxLength: 200
+          example: Pereira, Risaralda
+        placa_vehiculo:
+          type: string
+          pattern: ^[A-Z]{3}[0-9]{3}$
+          example: ABC123
+        impuesto:
+          type: integer
+          nullable: true
+          description: En pesos. Es nulo mientras sea borrador.
+          example: 249750
+        creada_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:30:00-05:00'
+        presentada_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:35:00-05:00'
+          nullable: true
+  responses:
+    NoAutenticado:
+      description: Falta el token, está vencido o fue alterado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No autenticado.
+    SinPermiso:
+      description: El token es válido, pero no permite esta acción o el recurso es de otra persona.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No tiene permiso para esta acción.
+    NoEncontrado:
+      description: El recurso no existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No encontrado.
+    Conflicto:
+      description: La acción no se puede hacer en el estado actual.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: La declaración ya fue presentada.
+    DatosInvalidos:
+      description: Faltan datos o no cumplen las validaciones.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorValidacion'
+  parameters:
+    IdSolicitud:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: ID que sigue la solicitud por todos los servicios. Lo asigna el Gateway.
+      schema:
+        type: string
+        example: req-789
+    Pagina:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
