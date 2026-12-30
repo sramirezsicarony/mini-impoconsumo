@@ -1,0 +1,242 @@
+openapi: 3.0.3
+info:
+  title: API de Notificaciones
+  version: 1.0.0
+  description: 'Envía correos a partir de los eventos y guarda su historial.
+
+
+    No tiene una ruta para enviar: los correos salen al recibir un evento. Estas rutas son para que un funcionario
+    consulte los envíos.'
+servers:
+  - url: http://localhost:8005
+    description: Local
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/notificaciones:
+    get:
+      tags:
+        - Notificaciones
+      summary: Listar envíos
+      operationId: listarNotificaciones
+      description: Solo para funcionarios.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: estado
+          in: query
+          description: Filtra por estado.
+          schema:
+            type: string
+            enum:
+              - PENDIENTE
+              - ENVIADA
+              - REINTENTO_PROGRAMADO
+              - FALLIDA
+            example: ENVIADA
+        - name: referencia
+          in: query
+          description: Busca los envíos de un trámite.
+          schema:
+            type: string
+            example: DEC-2026-000015
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Página de envíos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notificacion'
+                  meta:
+                    $ref: '#/components/schemas/Paginacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+  /api/v1/notificaciones/{id}:
+    get:
+      tags:
+        - Notificaciones
+      summary: Consultar un envío
+      operationId: consultarNotificacion
+      description: Solo para funcionarios.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: id
+          in: path
+          required: true
+          description: ID del envío.
+          schema:
+            type: integer
+            example: 12
+      responses:
+        '200':
+          description: El envío.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notificacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /health:
+    get:
+      tags:
+        - Operación
+      summary: Revisar si el servicio está encendido
+      operationId: salud
+      security: []
+      responses:
+        '200':
+          description: El servicio responde.
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: No encontrado.
+    Paginacion:
+      type: object
+      required:
+        - current_page
+        - per_page
+        - total
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 15
+        total:
+          type: integer
+          example: 42
+    Notificacion:
+      type: object
+      required:
+        - id
+        - id_evento
+        - evento
+        - referencia
+        - destinatario
+        - asunto
+        - estado
+        - intentos
+        - creada_en
+      properties:
+        id:
+          type: integer
+          example: 12
+        id_evento:
+          type: string
+          description: Evita enviar dos veces el mismo aviso.
+          example: a1b2
+        evento:
+          type: string
+          enum:
+            - DeclaracionPresentada
+            - TornaguiaAprobada
+            - TornaguiaRechazada
+            - ContribuyenteRegistrado
+          example: DeclaracionPresentada
+        referencia:
+          type: string
+          example: DEC-2026-000015
+        destinatario:
+          type: string
+          format: email
+          example: ana@example.com
+        asunto:
+          type: string
+          example: Recibimos tu declaración
+        estado:
+          type: string
+          enum:
+            - PENDIENTE
+            - ENVIADA
+            - REINTENTO_PROGRAMADO
+            - FALLIDA
+          example: ENVIADA
+        intentos:
+          type: integer
+          minimum: 0
+          example: 1
+        error:
+          type: string
+          nullable: true
+        creada_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:35:02-05:00'
+        enviada_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:35:03-05:00'
+          nullable: true
+  responses:
+    NoAutenticado:
+      description: Falta el token, está vencido o fue alterado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No autenticado.
+    SinPermiso:
+      description: El token es válido, pero no permite esta acción o el recurso es de otra persona.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No tiene permiso para esta acción.
+    NoEncontrado:
+      description: El recurso no existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No encontrado.
+  parameters:
+    IdSolicitud:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: ID que sigue la solicitud por todos los servicios. Lo asigna el Gateway.
+      schema:
+        type: string
+        example: req-789
+    Pagina:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

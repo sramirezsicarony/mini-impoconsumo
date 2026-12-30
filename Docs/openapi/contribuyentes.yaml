@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: API de Contribuyentes
+  version: 1.0.0
+  description: Fuente oficial de las personas y empresas que declaran.
+servers:
+  - url: http://localhost:8004
+    description: Local
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/contribuyentes:
+    post:
+      tags:
+        - Contribuyentes
+      summary: Registrar un contribuyente
+      operationId: registrarContribuyente
+      description: Solo para funcionarios. Publica `ContribuyenteRegistrado`. Un documento repetido devuelve 422.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevoContribuyente'
+      responses:
+        '201':
+          description: Registrado en estado ACTIVO.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Contribuyente'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '422':
+          $ref: '#/components/responses/DatosInvalidos'
+    get:
+      tags:
+        - Contribuyentes
+      summary: Listar contribuyentes
+      operationId: listarContribuyentes
+      description: Solo para funcionarios.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: documento
+          in: query
+          description: Busca por documento.
+          schema:
+            type: string
+            example: '1000000000'
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Página de contribuyentes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Contribuyente'
+                  meta:
+                    $ref: '#/components/schemas/Paginacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+  /api/v1/contribuyentes/{id}:
+    get:
+      tags:
+        - Contribuyentes
+      summary: Consultar un contribuyente
+      operationId: consultarContribuyente
+      description: La usan Usuarios y Declaraciones para verificar que exista y esté activo.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: id
+          in: path
+          required: true
+          description: ID del contribuyente.
+          schema:
+            type: integer
+            example: 7
+      responses:
+        '200':
+          description: El contribuyente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Contribuyente'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /api/v1/contribuyentes/{id}/estado:
+    patch:
+      tags:
+        - Contribuyentes
+      summary: Activar o desactivar
+      operationId: cambiarEstadoContribuyente
+      description: Solo para funcionarios.
+      parameters:
+        - $ref: '#/components/parameters/IdSolicitud'
+        - name: id
+          in: path
+          required: true
+          description: ID del contribuyente.
+          schema:
+            type: integer
+            example: 7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstado'
+      responses:
+        '200':
+          description: Estado actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Contribuyente'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          $ref: '#/components/responses/DatosInvalidos'
+  /up:
+    get:
+      tags:
+        - Operación
+      summary: Revisar si el servicio está encendido
+      operationId: salud
+      security: []
+      responses:
+        '200':
+          description: El servicio responde.
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: No encontrado.
+    ErrorValidacion:
+      type: object
+      required:
+        - message
+        - errors
+      properties:
+        message:
+          type: string
+          example: Los datos no son válidos.
+        errors:
+          type: object
+          description: Cada campo con sus errores.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            cantidad:
+              - La cantidad debe ser mayor que cero.
+    Paginacion:
+      type: object
+      required:
+        - current_page
+        - per_page
+        - total
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 15
+        total:
+          type: integer
+          example: 42
+    NuevoContribuyente:
+      type: object
+      required:
+        - tipo_persona
+        - tipo_documento
+        - documento
+        - nombre
+        - correo
+      properties:
+        tipo_persona:
+          type: string
+          enum:
+            - NATURAL
+            - JURIDICA
+          example: NATURAL
+        tipo_documento:
+          type: string
+          enum:
+            - CC
+            - CE
+            - NIT
+          example: CC
+        documento:
+          type: string
+          pattern: ^[0-9]{5,15}$
+          example: '1000000000'
+        nombre:
+          type: string
+          maxLength: 200
+          description: Nombre completo o razón social.
+          example: Ana Gómez
+        correo:
+          type: string
+          format: email
+          example: ana@example.com
+        telefono:
+          type: string
+          maxLength: 20
+          example: '3000000000'
+        direccion:
+          type: string
+          maxLength: 200
+          example: 'Calle 10 # 5-20, Armenia'
+    CambioEstado:
+      type: object
+      required:
+        - estado
+      properties:
+        estado:
+          type: string
+          enum:
+            - ACTIVO
+            - INACTIVO
+          example: ACTIVO
+    Contribuyente:
+      type: object
+      required:
+        - id
+        - estado
+        - tipo_persona
+        - tipo_documento
+        - documento
+        - nombre
+        - correo
+        - creado_en
+      properties:
+        id:
+          type: integer
+          example: 7
+        estado:
+          type: string
+          enum:
+            - ACTIVO
+            - INACTIVO
+          example: ACTIVO
+        tipo_persona:
+          type: string
+          enum:
+            - NATURAL
+            - JURIDICA
+          example: NATURAL
+        tipo_documento:
+          type: string
+          enum:
+            - CC
+            - CE
+            - NIT
+          example: CC
+        documento:
+          type: string
+          pattern: ^[0-9]{5,15}$
+          example: '1000000000'
+        nombre:
+          type: string
+          maxLength: 200
+          description: Nombre completo o razón social.
+          example: Ana Gómez
+        correo:
+          type: string
+          format: email
+          example: ana@example.com
+        telefono:
+          type: string
+          maxLength: 20
+          example: '3000000000'
+        direccion:
+          type: string
+          maxLength: 200
+          example: 'Calle 10 # 5-20, Armenia'
+        creado_en:
+          type: string
+          format: date-time
+          example: '2026-12-30T17:00:00-05:00'
+  responses:
+    NoAutenticado:
+      description: Falta el token, está vencido o fue alterado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No autenticado.
+    SinPermiso:
+      description: El token es válido, pero no permite esta acción o el recurso es de otra persona.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No tiene permiso para esta acción.
+    NoEncontrado:
+      description: El recurso no existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: No encontrado.
+    DatosInvalidos:
+      description: Faltan datos o no cumplen las validaciones.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorValidacion'
+  parameters:
+    IdSolicitud:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: ID que sigue la solicitud por todos los servicios. Lo asigna el Gateway.
+      schema:
+        type: string
+        example: req-789
+    Pagina:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
