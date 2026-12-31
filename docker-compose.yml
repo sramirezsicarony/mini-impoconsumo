@@ -1,22 +1,12 @@
 services:
-  postgres:
-    image: postgres:17
-    env_file: .env
-    volumes:
-      - postgres_datos:/var/lib/postgresql/data
-      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
-      interval: 5s
-      retries: 10
-
+  # Declaraciones: un contenedor para el código y otro para su base de datos.
   declaraciones:
     build: ./servicios/declaraciones
     ports:
       - "8001:8000"
     environment:
       DB_CONNECTION: pgsql
-      DB_HOST: postgres
+      DB_HOST: postgres-declaraciones
       DB_PORT: 5432
       DB_DATABASE: declaraciones
       DB_USERNAME: declaraciones_user
@@ -24,9 +14,31 @@ services:
     volumes:
       - ./servicios/declaraciones:/app
       - /app/vendor
+    networks:
+      - default
+      - datos-declaraciones
     depends_on:
-      postgres:
+      postgres-declaraciones:
         condition: service_healthy
 
+  postgres-declaraciones:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: declaraciones
+      POSTGRES_USER: declaraciones_user
+      POSTGRES_PASSWORD: ${DECLARACIONES_DB_PASSWORD}
+    volumes:
+      - datos_declaraciones:/var/lib/postgresql/data
+    # Solo está en esta red, así que ningún otro servicio puede llegar a ella.
+    networks:
+      - datos-declaraciones
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U declaraciones_user -d declaraciones"]
+      interval: 5s
+      retries: 10
+
+networks:
+  datos-declaraciones:
+
 volumes:
-  postgres_datos:
+  datos_declaraciones:
