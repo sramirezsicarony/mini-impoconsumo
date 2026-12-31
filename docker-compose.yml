@@ -37,8 +37,26 @@ services:
       interval: 5s
       retries: 10
 
+
+    # Usuarios: su base de datos, separada de las demás.
+  postgres-usuarios:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: usuarios
+      POSTGRES_USER: usuarios_user
+      POSTGRES_PASSWORD: ${USUARIOS_DB_PASSWORD}
+    volumes:
+      - datos_usuarios:/var/lib/postgresql/data
+    networks:
+      - datos-usuarios
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U usuarios_user -d usuarios"]
+      interval: 5s
+      retries: 10
 networks:
   datos-declaraciones:
+  datos-usuarios:
 
 volumes:
   datos_declaraciones:
+  datos_usuarios:
