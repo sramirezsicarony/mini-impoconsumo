@@ -257,6 +257,7 @@ components:
         cantidad:
           type: integer
           minimum: 1
+          maximum: 1000000
           example: 100
         unidad:
           type: string
@@ -331,6 +332,7 @@ components:
         cantidad:
           type: integer
           minimum: 1
+          maximum: 1000000
           example: 100
         unidad:
           type: string
