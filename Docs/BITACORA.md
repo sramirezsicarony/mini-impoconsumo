@@ -77,3 +77,53 @@ Además, llegó a recomendar material de estudio sobre sagas sin que primero est
 Estas situaciones me permitieron entender que la IA debe utilizarse como una herramienta de apoyo y que sus respuestas deben revisarse, contrastarse con los requerimientos y validarse mediante pruebas antes de aceptarlas.
 
 ---
+
+# Bitácora · Mini-Impoconsumo
+
+## Jornada 2
+
+- **Fecha:** 31/12/2026
+- **Nombre:** Santiago Ramírez Sicarony
+
+### Aprendizaje
+
+**¿Qué aprendí?**
+
+
+**¿Qué no entendí?**
+
+
+**¿Cómo lo resolví?**
+
+
+
+### Uso de IA
+
+**¿Qué le pedí?**
+
+    revisando el proyecto antes del video, viste que las cinco bases estaban en un solo contenedor y que esa no era tu decisión.
+
+**¿Para qué se lo pedí?**
+
+Por qué importaba: si ese contenedor se caía, todos los servicios se quedaban sin datos.
+Qué hiciste: separaste el código y la base de Declaraciones en dos contenedores, con una red privada entre ellos.
+Cómo lo comprobaste: pasaron las 8 pruebas, la base respondió desde su red privada y no respondió desde la red general.
+Qué aceptas a cambio: más memoria y más configuración.
+Uso de IA: Claude entendió mal tu decisión y construyó un solo contenedor. Tú lo detectaste y Claude hizo la corrección.
+
+**¿Qué acepté?**
+
+
+
+**¿Qué cambié y por qué?**
+
+
+
+
+**¿Qué error o mala sugerencia detecté?**
+
+
+---
+
+
+
