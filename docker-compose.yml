@@ -37,8 +37,28 @@ services:
       interval: 5s
       retries: 10
 
+  # Usuarios: un contenedor para el código y otro para su base de datos.
+  usuarios:
+    build: ./servicios/usuarios
+    ports:
+      - "8002:8000"
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres-usuarios
+      DB_PORT: 5432
+      DB_DATABASE: usuarios
+      DB_USERNAME: usuarios_user
+      DB_PASSWORD: ${USUARIOS_DB_PASSWORD}
+    volumes:
+      - ./servicios/usuarios:/app
+      - /app/vendor
+    networks:
+      - default
+      - datos-usuarios
+    depends_on:
+      postgres-usuarios:
+        condition: service_healthy
 
-    # Usuarios: su base de datos, separada de las demás.
   postgres-usuarios:
     image: postgres:17
     environment:
@@ -47,12 +67,14 @@ services:
       POSTGRES_PASSWORD: ${USUARIOS_DB_PASSWORD}
     volumes:
       - datos_usuarios:/var/lib/postgresql/data
+    # Solo está en esta red, así que ningún otro servicio puede llegar a ella.
     networks:
       - datos-usuarios
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h localhost -U usuarios_user -d usuarios"]
       interval: 5s
       retries: 10
+
 networks:
   datos-declaraciones:
   datos-usuarios:
