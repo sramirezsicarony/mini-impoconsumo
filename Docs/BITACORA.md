@@ -57,7 +57,7 @@ Adicionalmente, utilicé el código propuesto para implementar las funcionalidad
 
 **¿Qué cambié y por qué?**
 
-Decidí mantener una arquitectura de cinco microservicios, aunque inicialmente la IA propuso reducirla a tres. Consideré importante conservar la estructura de cinco servicios definida para el proyecto, en lugar de modificar el alcance establecido.
+Decidí mantener una arquitectura de cinco microservicios, aunque inicialmente la IA propuso reducirla a tres. Consideré importante conservar la estructura de cinco servicios de que la guía exigiera tres servicios, ya que agregar Usuarios y Contribuyentes para separar responsabilidades.
 
 También propuse incorporar el envío de una notificación por correo electrónico cuando se recibe una declaración, definiendo los principales datos que debería contener ese aviso.
 
