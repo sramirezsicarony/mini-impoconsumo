@@ -49,9 +49,14 @@ services:
       DB_DATABASE: usuarios
       DB_USERNAME: usuarios_user
       DB_PASSWORD: ${USUARIOS_DB_PASSWORD}
+      CLAVE_PRUEBA: ${USUARIOS_CLAVE_PRUEBA}
+      # Los logs salen por "docker compose logs".
+      LOG_CHANNEL: stderr
     volumes:
       - ./servicios/usuarios:/app
       - /app/vendor
+      # Las dos llaves del JWT. La privada no se comparte con ningún otro servicio.
+      - ./llaves:/llaves
     networks:
       - default
       - datos-usuarios
