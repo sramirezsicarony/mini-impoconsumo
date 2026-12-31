@@ -40,9 +40,11 @@ El archivo editable del diagrama es `Docs/mini-impoconsumo-arquitectura.drawio`.
 
 Se utiliza PostgreSQL 17 mediante Docker.
 
-Aunque PostgreSQL se ejecuta en un único contenedor, se dispone de una base de datos independiente para cada microservicio, junto con un usuario específico.
+Cada microservicio tiene dos contenedores: uno para su código y otro para su propia base de datos. Así, si la base de un servicio se cae, las de los demás siguen funcionando.
 
-Esto permite mantener el aislamiento de los datos sin necesidad de ejecutar un contenedor de PostgreSQL por cada servicio.
+La base de datos solo está conectada a la red privada de su servicio, por lo que ningún otro contenedor puede llegar a ella. Sus datos se guardan en un volumen propio.
+
+Por ahora existe la base de Declaraciones (`postgres-declaraciones`). Las demás se agregan junto con cada servicio.
 
 La configuración de los contenedores y las bases de datos se encuentra en `docker-compose.yml`.
 
@@ -191,11 +193,11 @@ Estos contratos permiten documentar los endpoints, los parámetros de entrada, l
 - **Alternativa descartada:** implementar únicamente los tres servicios mínimos exigidos por la guía.
 - **Costo que acepto:** aumenta la complejidad inicial del proyecto, especialmente en la configuración, comunicación, pruebas y mantenimiento de los servicios.
 
-### Una base de datos por servicio, en un solo contenedor de PostgreSQL
+### Un contenedor de base de datos por servicio
 
-- **Por qué:** cada microservicio debe ser el único con acceso a sus propios datos. Se utiliza un único contenedor de PostgreSQL con cinco bases de datos independientes y un usuario por servicio.
-- **Alternativa descartada:** ejecutar un contenedor de base de datos independiente por cada microservicio.
-- **Costo que acepto:** si el contenedor de PostgreSQL falla, todos los servicios que dependen de él pierden temporalmente el acceso a sus bases de datos.
+- **Por qué:** cada microservicio debe ser el único con acceso a sus datos, y la caída de una base no debe afectar a los demás servicios. También permite detener o actualizar un servicio con su base sin tocar los otros.
+- **Alternativa descartada:** un solo contenedor de PostgreSQL con una base y un usuario por servicio. Fue la primera versión del proyecto y se cambió porque, si ese contenedor fallaba, todos los servicios se quedaban sin datos.
+- **Costo que acepto:** se usan más memoria y más contenedores, y hay más configuración que mantener.
 
 ### Un solo repositorio
 
