@@ -80,6 +80,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Modo'
+        '422':
+          description: El modo no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /health:
     get:
       tags:

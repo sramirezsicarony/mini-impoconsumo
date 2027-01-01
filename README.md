@@ -10,9 +10,10 @@ El proyecto está desarrollado bajo una arquitectura de microservicios, donde ca
 
 | Pieza | Tecnología | Estado |
 | --- | --- | --- |
-| Declaraciones | Laravel 13, PHP 8.5 | Crear, listar y consultar declaraciones |
-| Usuarios y Gateway | Laravel y Node.js | Pendiente |
-| API de tarifas | Por definir | Pendiente |
+| Declaraciones | Laravel 13, PHP 8.5 | Crear, listar, consultar y presentar. Cada quien ve solo las suyas |
+| Usuarios | Laravel 13, PHP 8.5 | Login con JWT, dos roles y creación de usuarios |
+| Gateway | Node.js con Express | Valida el token, limita el uso, enruta y asigna un ID |
+| API de tarifas simulada | Node.js con Express | Entrega la tarifa y puede fallar a propósito |
 | Tornaguías y cola de eventos | Laravel y RabbitMQ | Pendiente |
 | API de Hacienda simulada | Node.js | Pendiente |
 | Contribuyentes | Por definir | Pendiente |
@@ -44,7 +45,7 @@ Cada microservicio tiene dos contenedores: uno para su código y otro para su pr
 
 La base de datos solo está conectada a la red privada de su servicio, por lo que ningún otro contenedor puede llegar a ella. Sus datos se guardan en un volumen propio.
 
-Por ahora existe la base de Declaraciones (`postgres-declaraciones`). Las demás se agregan junto con cada servicio.
+Por ahora existen las bases de Declaraciones (`postgres-declaraciones`) y Usuarios (`postgres-usuarios`). Las demás se agregan junto con cada servicio.
 
 La configuración de los contenedores y las bases de datos se encuentra en `docker-compose.yml`.
 
@@ -80,9 +81,10 @@ cd mini-impoconsumo
 ```powershell
 Copy-Item .env.example .env
 Copy-Item servicios\declaraciones\.env.example servicios\declaraciones\.env
+Copy-Item servicios\usuarios\.env.example servicios\usuarios\.env
 ```
 
-Abre el archivo `.env` ubicado en la raíz del proyecto y configura las contraseñas correspondientes. Utiliza únicamente letras y números.
+Abre el archivo `.env` ubicado en la raíz del proyecto y completa todos los valores. Utiliza únicamente letras y números. `USUARIOS_CLAVE_PRUEBA` será la contraseña de los usuarios de prueba y debe tener 8 caracteres o más.
 
 **3. Levantar los contenedores**
 
@@ -92,39 +94,59 @@ docker compose up -d --build
 
 Este comando construye las imágenes necesarias y levanta los servicios definidos en Docker Compose.
 
-**4. Preparar el servicio de Declaraciones (solo la primera vez)**
+**4. Preparar los servicios (solo la primera vez)**
 
-Genera la clave de aplicación de Laravel:
+Genera las claves de Laravel, las llaves del JWT, las tablas y los usuarios de prueba:
 
 ```powershell
 docker compose exec declaraciones php artisan key:generate
-```
-
-Ejecuta las migraciones para crear las tablas de la base de datos:
-
-```powershell
+docker compose exec usuarios php artisan key:generate
+docker compose exec usuarios php artisan llaves:generar
 docker compose exec declaraciones php artisan migrate
+docker compose exec usuarios php artisan migrate
+docker compose exec usuarios php artisan db:seed
 ```
 
 **5. Comprobar el funcionamiento**
 
-Abre la siguiente dirección en el navegador:
+```powershell
+curl.exe http://localhost:8000/health
+```
 
-http://localhost:8001/api/v1/declaraciones
+Debe responder `{"estado":"ok"}`. Para probar el recorrido completo, usa la colección de Postman.
 
-El servicio debe responder con una lista vacía si todavía no existen declaraciones registradas.
+### Usuarios de prueba
+
+Todos usan la contraseña que definiste en `USUARIOS_CLAVE_PRUEBA`.
+
+| Correo | Rol | Contribuyente |
+| --- | --- | --- |
+| ana@example.com | contribuyente | 7 |
+| pedro@example.com | contribuyente | 8 |
+| licores@example.com | contribuyente | 9 |
+| funcionario@example.com | funcionario | Ninguno |
+
+### Direcciones
+
+| Pieza | Dirección |
+| --- | --- |
+| Gateway, entrada al sistema | http://localhost:8000 |
+| Declaraciones, solo para desarrollo | http://localhost:8001 |
+| Usuarios, solo para desarrollo | http://localhost:8002 |
+| API de tarifas simulada | http://localhost:9001 |
 
 ## Servicio de Declaraciones
 
 Es el primer microservicio implementado y permite gestionar las declaraciones de productos.
 
-Actualmente cuenta con tres operaciones principales:
+Actualmente cuenta con cuatro operaciones principales:
 
 | Operación | Método HTTP | Endpoint |
 | --- | --- | --- |
 | Crear declaración | POST | `/api/v1/declaraciones` |
 | Listar declaraciones | GET | `/api/v1/declaraciones` |
 | Consultar una declaración | GET | `/api/v1/declaraciones/{numero}` |
+| Presentar una declaración | POST | `/api/v1/declaraciones/{numero}/presentar` |
 
 ### Funcionamiento de una solicitud
 
@@ -150,6 +172,29 @@ La creación utiliza una transacción de base de datos porque necesita realizar 
 | 404 | El recurso solicitado no existe |
 | 409 | La operación no puede realizarse en el estado actual |
 | 422 | Los datos enviados no cumplen las validaciones |
+| 429 | Se superó el límite de uso |
+| 503 | El servicio está apagado o no responde |
+
+### Cálculo del impuesto
+
+Impuesto = grado de alcohol × cantidad × valor por grado. El valor por grado lo entrega la API de tarifas.
+
+Si la API no responde, la declaración queda en `PRESENTADA` con el impuesto vacío. El contenedor `declaraciones-tareas` lo intenta de nuevo cada minuto.
+
+## Cómo hacer fallar la API de tarifas
+
+Cambia el modo con este comando. Se mantiene hasta que lo cambies otra vez:
+
+```powershell
+Invoke-RestMethod -Method Put http://localhost:9001/admin/modo -ContentType "application/json" -Body '{"modo":"error_500"}'
+```
+
+| Modo | Qué hace |
+| --- | --- |
+| `normal` | Entrega la tarifa |
+| `lento` | Tarda 10 segundos en responder |
+| `limite_429` | Responde 429 y pide esperar 5 segundos |
+| `error_500` | Responde un error interno |
 
 ## Cómo probarlo
 
@@ -159,21 +204,16 @@ Las pruebas utilizan una base de datos en memoria, por lo que no modifican los d
 
 ```powershell
 docker compose exec declaraciones php artisan test
+docker compose exec usuarios php artisan test
+docker compose exec gateway npm test
+docker compose exec simulador-tarifas npm test
 ```
-
-**Estado actual:** 8 pruebas pasan correctamente.
 
 ### Pruebas manuales
 
-Se puede utilizar Postman para probar los endpoints del servicio.
+Importa en Postman la colección `Docs/postman/mini-impoconsumo.postman_collection.json`.
 
-Importa el contrato OpenAPI ubicado en:
-
-`Docs/openapi/declaraciones.yaml`
-
-Actualmente están implementadas las operaciones de creación, listado y consulta.
-
-El contrato también contempla operaciones de presentación y autenticación, que todavía están pendientes de implementación.
+Escribe tu clave de prueba en la variable `clave` y ejecuta las carpetas en orden: sesión, permisos, presentar y fallas de tarifas.
 
 ## Contratos OpenAPI
 
@@ -224,10 +264,16 @@ mini-impoconsumo/
 │
 ├── Docs/
 │   ├── openapi/
+│   ├── postman/
 │   └── mini-impoconsumo-arquitectura.drawio
 │
 ├── servicios/
-│   └── declaraciones/
+│   ├── declaraciones/
+│   ├── gateway/
+│   └── usuarios/
+│
+├── simuladores/
+│   └── tarifas/
 │
 ├── .env.example
 ├── .gitignore
@@ -257,13 +303,9 @@ docker compose down -v
 
 ## Próximos pasos
 
-- Completar el servicio de Usuarios y la autenticación.
-- Implementar el Gateway.
-- Desarrollar la API de tarifas.
 - Implementar el servicio de Tornaguías y la comunicación mediante RabbitMQ.
 - Desarrollar la API simulada de Hacienda.
 - Implementar el servicio de Contribuyentes.
 - Implementar el servicio de Notificaciones.
 - Desarrollar la interfaz web con Next.js.
-- Completar las operaciones de presentación de declaraciones.
 - Ampliar las pruebas automatizadas y de integración.

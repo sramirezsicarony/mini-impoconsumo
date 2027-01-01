@@ -20,7 +20,8 @@ services:
     build: ./servicios/declaraciones
     ports:
       - "8001:8000"
-    environment:
+    # El "&" le pone nombre a estas variables, para reutilizarlas más abajo.
+    environment: &entorno-declaraciones
       DB_CONNECTION: pgsql
       DB_HOST: postgres-declaraciones
       DB_PORT: 5432
@@ -28,11 +29,29 @@ services:
       DB_USERNAME: declaraciones_user
       DB_PASSWORD: ${DECLARACIONES_DB_PASSWORD}
       LOG_CHANNEL: stderr
+      TARIFAS_URL: http://simulador-tarifas:8000
+      TARIFAS_API_KEY: ${TARIFAS_API_KEY}
     volumes:
       - ./servicios/declaraciones:/app
       - /app/vendor
       # Solo la llave pública: puede comprobar tokens, pero no crearlos.
       - ./llaves/publica:/llaves/publica:ro
+    networks:
+      - default
+      - datos-declaraciones
+    depends_on:
+      postgres-declaraciones:
+        condition: service_healthy
+
+  # Mismo código que Declaraciones, pero en vez de atender solicitudes
+  # ejecuta cada minuto las tareas pendientes (routes/console.php).
+  declaraciones-tareas:
+    build: ./servicios/declaraciones
+    command: php artisan schedule:work
+    environment: *entorno-declaraciones
+    volumes:
+      - ./servicios/declaraciones:/app
+      - /app/vendor
     networks:
       - default
       - datos-declaraciones
@@ -98,6 +117,15 @@ services:
       test: ["CMD-SHELL", "pg_isready -h localhost -U usuarios_user -d usuarios"]
       interval: 5s
       retries: 10
+
+  # Simulador: imita la API externa que entrega la tarifa. Se puede hacer fallar.
+  simulador-tarifas:
+    build: ./simuladores/tarifas
+    ports:
+      - "9001:8000"
+    environment:
+      API_KEY: ${TARIFAS_API_KEY}
+      DEMORA_MS: 10000
 
 networks:
   datos-declaraciones:
