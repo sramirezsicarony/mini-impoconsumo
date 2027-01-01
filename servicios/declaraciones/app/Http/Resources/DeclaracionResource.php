@@ -23,8 +23,8 @@ class DeclaracionResource extends JsonResource
             'destino' => $this->destino,
             'placa_vehiculo' => $this->placa_vehiculo,
             'impuesto' => $this->impuesto,
-            'creada_en' => $this->created_at->toIso8601String(),
-            'presentada_en' => $this->presentada_en?->toIso8601String(),
+            'creada_en' => $this->created_at->timezone(config('app.zona_local'))->toIso8601String(),
+            'presentada_en' => $this->presentada_en?->timezone(config('app.zona_local'))->toIso8601String(),
         ];
     }
 }

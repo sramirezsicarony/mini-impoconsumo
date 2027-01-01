@@ -9,4 +9,5 @@ Route::middleware(ExigirToken::class)->group(function () {
     Route::get('/declaraciones', [DeclaracionController::class, 'index']);
     Route::post('/declaraciones', [DeclaracionController::class, 'store']);
     Route::get('/declaraciones/{numero}', [DeclaracionController::class, 'show']);
+    Route::post('/declaraciones/{numero}/presentar', [DeclaracionController::class, 'presentar']);
 });

@@ -6,6 +6,7 @@ use App\Enums\EstadoDeclaracion;
 use App\Http\Requests\CrearDeclaracionRequest;
 use App\Http\Resources\DeclaracionResource;
 use App\Models\Declaracion;
+use App\Servicios\PresentarDeclaracion;
 use App\Servicios\UsuarioDelToken;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +41,7 @@ class DeclaracionController extends Controller
             $declaracion->save();
 
             // Arma el número: DEC, el año y el id con ceros. Ej: DEC-2026-000015
-            $declaracion->numero = sprintf('DEC-%d-%06d', now()->year, $declaracion->id);
+            $declaracion->numero = sprintf('DEC-%d-%06d', now(config('app.zona_local'))->year, $declaracion->id);
 
             // Guarda otra vez, ahora con el número
             $declaracion->save();
@@ -91,6 +92,17 @@ class DeclaracionController extends Controller
     public function show(Request $request, string $numero): DeclaracionResource
     {
         return new DeclaracionResource($this->buscar($request, $numero));
+    }
+
+    // Presenta un borrador: calcula el impuesto y cambia el estado.
+    public function presentar(Request $request, string $numero, PresentarDeclaracion $servicio): DeclaracionResource
+    {
+        // Un funcionario puede ver todas, pero solo el dueño presenta la suya.
+        if ($this->usuario($request)->esFuncionario()) {
+            throw new AuthorizationException;
+        }
+
+        return new DeclaracionResource($servicio->presentar($this->buscar($request, $numero)));
     }
 
     // Busca en la tabla la declaración con ese número y trae

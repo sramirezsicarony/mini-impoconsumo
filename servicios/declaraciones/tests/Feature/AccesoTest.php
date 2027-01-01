@@ -60,6 +60,7 @@ class AccesoTest extends TestCase
         $this->entrarComoFuncionario();
         $this->getJson('/api/v1/declaraciones')->assertJsonCount(2, 'data');
         $this->postJson('/api/v1/declaraciones', [])->assertForbidden();
+        $this->postJson('/api/v1/declaraciones/DE-ANA/presentar')->assertForbidden();
     }
 
     public function test_el_dueno_sale_del_token_y_no_del_formulario(): void

@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -41,6 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(fn (AccessDeniedHttpException $e, Request $request) => $request->is('api/*')
             ? response()->json(['message' => 'No tiene permiso para esta acción.'], 403)
+            : null);
+
+        $exceptions->render(fn (ConflictHttpException $e, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => $e->getMessage()], 409)
             : null);
 
         $exceptions->render(fn (NotFoundHttpException $e, Request $request) => $request->is('api/*')

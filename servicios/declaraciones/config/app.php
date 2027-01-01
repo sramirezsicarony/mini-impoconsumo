@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Las fechas se guardan en UTC. Esta hora se usa al mostrarlas y para el año del número.
+    'zona_local' => 'America/Bogota',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

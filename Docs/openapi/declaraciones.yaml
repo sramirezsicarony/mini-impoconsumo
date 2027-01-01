@@ -147,7 +147,7 @@ paths:
             example: DEC-2026-000015
       responses:
         '200':
-          description: Presentada, con el impuesto calculado.
+          description: Presentada. Si la API de tarifas no responde, el impuesto queda nulo y se calcula después.
           content:
             application/json:
               schema:
@@ -358,7 +358,7 @@ components:
         impuesto:
           type: integer
           nullable: true
-          description: En pesos. Es nulo mientras sea borrador.
+          description: En pesos. Es nulo en borrador, o si está presentada y la tarifa aún no responde.
           example: 249750
         creada_en:
           type: string
