@@ -47,6 +47,8 @@ paths:
                 example: /api/v1/declaraciones/DEC-2026-000015
         '401':
           $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
         '422':
           $ref: '#/components/responses/DatosInvalidos'
     get:

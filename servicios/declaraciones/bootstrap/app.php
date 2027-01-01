@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Middleware\IdDeSolicitud;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -22,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     // Configuración de middleware y excepciones.
     ->withMiddleware(function (Middleware $middleware): void {
-        
+        $middleware->prepend(IdDeSolicitud::class);
     })
     // Configuración de excepciones.
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -32,6 +35,14 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         // Mismos mensajes que promete el contrato OpenAPI.
+        $exceptions->render(fn (AuthenticationException $e, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'No autenticado.'], 401)
+            : null);
+
+        $exceptions->render(fn (AccessDeniedHttpException $e, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'No tiene permiso para esta acción.'], 403)
+            : null);
+
         $exceptions->render(fn (NotFoundHttpException $e, Request $request) => $request->is('api/*')
             ? response()->json(['message' => 'No encontrado.'], 404)
             : null);

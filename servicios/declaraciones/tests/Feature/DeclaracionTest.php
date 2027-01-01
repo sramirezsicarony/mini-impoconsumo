@@ -3,12 +3,19 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\ConToken;
 use Tests\TestCase;
 
 class DeclaracionTest extends TestCase
 {
     // Crea las tablas vacías antes de cada prueba, en una base en memoria.
-    use RefreshDatabase;
+    use ConToken, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->entrarComoContribuyente(7);
+    }
 
     private function datosValidos(array $cambios = []): array
     {
