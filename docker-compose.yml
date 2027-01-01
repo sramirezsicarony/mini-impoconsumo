@@ -1,4 +1,20 @@
 services:
+  # Gateway: la única entrada al sistema. No tiene base de datos.
+  gateway:
+    build: ./servicios/gateway
+    ports:
+      - "8000:8000"
+    environment:
+      # Dentro de Docker se usa el nombre del servicio y su puerto interno.
+      URL_USUARIOS: http://usuarios:8000
+      URL_DECLARACIONES: http://declaraciones:8000
+      JWT_LLAVE_PUBLICA: /llaves/publica/jwt.pem
+      LIMITE_POR_MINUTO: 60
+      LIMITE_LOGIN: 10
+    volumes:
+      # Solo la llave pública, y solo para leer.
+      - ./llaves/publica:/llaves/publica:ro
+
   # Declaraciones: un contenedor para el código y otro para su base de datos.
   declaraciones:
     build: ./servicios/declaraciones
