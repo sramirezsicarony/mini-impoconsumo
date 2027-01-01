@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Servicios\Token;
 use App\Servicios\VerificadorDeContribuyente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class UsuariosTest extends TestCase
@@ -151,5 +153,17 @@ class UsuariosTest extends TestCase
     {
         $this->withHeader('X-Request-Id', 'req-789')->getJson('/api/v1/auth/yo')
             ->assertHeader('X-Request-Id', 'req-789');
+    }
+
+    public function test_anota_cada_solicitud_con_su_id(): void
+    {
+        Log::spy();
+
+        $this->withHeader('X-Request-Id', 'req-789')->getJson('/api/v1/auth/yo')->assertUnauthorized();
+
+        Log::shouldHaveReceived('info')
+            ->withArgs(fn ($mensaje, $datos) => $datos['codigo'] === 401 && $datos['servicio'] === 'usuarios')
+            ->once();
+        $this->assertSame('req-789', Context::get('solicitud_id'));
     }
 }
