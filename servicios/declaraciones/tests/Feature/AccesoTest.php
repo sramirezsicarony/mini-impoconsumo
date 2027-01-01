@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\EstadoDeclaracion;
 use App\Models\Declaracion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Log;
 use Tests\ConToken;
 use Tests\TestCase;
 
@@ -72,5 +74,17 @@ class AccesoTest extends TestCase
             ->assertCreated();
 
         $this->assertSame(7, Declaracion::latest('id')->first()->contribuyente_id);
+    }
+
+    public function test_anota_cada_solicitud_con_su_id(): void
+    {
+        Log::spy();
+
+        $this->withHeader('X-Request-Id', 'req-789')->getJson('/api/v1/declaraciones')->assertUnauthorized();
+
+        Log::shouldHaveReceived('info')
+            ->withArgs(fn ($mensaje, $datos) => $datos['codigo'] === 401 && $datos['servicio'] === 'declaraciones')
+            ->once();
+        $this->assertSame('req-789', Context::get('solicitud_id'));
     }
 }
