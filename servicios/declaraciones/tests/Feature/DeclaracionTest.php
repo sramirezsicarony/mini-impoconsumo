@@ -42,11 +42,22 @@ class DeclaracionTest extends TestCase
     {
         $this->postJson('/api/v1/declaraciones', $this->datosValidos())
             ->assertCreated()
-            ->assertJsonPath('data.numero', 'DEC-'.now()->year.'-000001')
+            ->assertJsonPath('data.numero', 'DEC-'.now('America/Bogota')->year.'-000001')
             ->assertJsonPath('data.estado', 'BORRADOR')
             ->assertJsonPath('data.impuesto', null);
 
         $this->assertDatabaseCount('declaraciones', 1);
+    }
+
+    public function test_usa_la_hora_de_colombia(): void
+    {
+        // En UTC ya es 2027, pero en Colombia todavía son las 8 p. m. del 31 de diciembre.
+        $this->travelTo('2027-01-01 01:00:00');
+
+        $respuesta = $this->postJson('/api/v1/declaraciones', $this->datosValidos());
+
+        $respuesta->assertJsonPath('data.numero', 'DEC-2026-000001')
+            ->assertJsonPath('data.creada_en', '2026-12-31T20:00:00-05:00');
     }
 
     public function test_rechaza_datos_invalidos(): void
