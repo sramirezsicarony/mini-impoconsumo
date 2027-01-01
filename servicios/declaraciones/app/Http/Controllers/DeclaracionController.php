@@ -6,6 +6,8 @@ use App\Enums\EstadoDeclaracion;
 use App\Http\Requests\CrearDeclaracionRequest;
 use App\Http\Resources\DeclaracionResource;
 use App\Models\Declaracion;
+use App\Servicios\UsuarioDelToken;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -30,6 +32,9 @@ class DeclaracionController extends Controller
 
             // El sistema le pone el estado BORRADOR
             $declaracion->estado = EstadoDeclaracion::Borrador;
+
+            // El dueño sale del token. Si saliera del formulario, Ana podría poner el ID de Pedro.
+            $declaracion->contribuyente_id = $this->usuario($request)->contribuyenteId;
 
             // La guarda en la base de datos, que le asigna un id
             $declaracion->save();
@@ -66,7 +71,11 @@ class DeclaracionController extends Controller
         // ordenadas por id descendente,
         // y las devuelve paginadas de 15 en 15, con la cadena de consulta 
         //que se haya usado para filtrar.
+        $usuario = $this->usuario($request);
+
         $declaraciones = Declaracion::query()
+            // Un contribuyente ve solo las suyas; un funcionario ve todas.
+            ->when(! $usuario->esFuncionario(), fn ($consulta) => $consulta->where('contribuyente_id', $usuario->contribuyenteId))
             ->when($filtros['estado'] ?? null, fn ($consulta, $estado) => $consulta->where('estado', $estado))
             ->latest('id')
             ->paginate(15)
@@ -79,13 +88,29 @@ class DeclaracionController extends Controller
     //de la declaracion ya creada y puesta por el codigo
     //y no en la base de datos, que viene en la dirección web.
     // Lo que va después de los dos puntos es lo que devuelve.
-    public function show(string $numero): DeclaracionResource
+    public function show(Request $request, string $numero): DeclaracionResource
     {
-        // Busca en la tabla la declaración con ese número y trae
-        // la primera. Si no hay, falla, y el archivo bootstrap/app.php 
-        //se encarga de devolver un 404.
-        return new DeclaracionResource(
-            Declaracion::where('numero', $numero)->firstOrFail()
-        );
+        return new DeclaracionResource($this->buscar($request, $numero));
+    }
+
+    // Busca en la tabla la declaración con ese número y trae
+    // la primera. Si no hay, falla, y el archivo bootstrap/app.php
+    // se encarga de devolver un 404. Si es de otra persona, devuelve un 403.
+    private function buscar(Request $request, string $numero): Declaracion
+    {
+        $declaracion = Declaracion::where('numero', $numero)->firstOrFail();
+        $usuario = $this->usuario($request);
+
+        if (! $usuario->esFuncionario() && $declaracion->contribuyente_id !== $usuario->contribuyenteId) {
+            throw new AuthorizationException;
+        }
+
+        return $declaracion;
+    }
+
+    // Lo dejó ahí el middleware ExigirToken.
+    private function usuario(Request $request): UsuarioDelToken
+    {
+        return $request->attributes->get('usuario');
     }
 }

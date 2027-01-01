@@ -27,9 +27,12 @@ services:
       DB_DATABASE: declaraciones
       DB_USERNAME: declaraciones_user
       DB_PASSWORD: ${DECLARACIONES_DB_PASSWORD}
+      LOG_CHANNEL: stderr
     volumes:
       - ./servicios/declaraciones:/app
       - /app/vendor
+      # Solo la llave pública: puede comprobar tokens, pero no crearlos.
+      - ./llaves/publica:/llaves/publica:ro
     networks:
       - default
       - datos-declaraciones

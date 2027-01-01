@@ -9,7 +9,7 @@ class Declaracion extends Model
 {
     protected $table = 'declaraciones';
 
-    // Solo lo que escribe el cliente. Número, estado e impuesto los pone el sistema.
+    // Solo lo que escribe el cliente. Número, dueño, estado e impuesto los pone el sistema.
     protected $fillable = [
         'nombre_declarante',
         'correo_declarante',
@@ -30,6 +30,7 @@ class Declaracion extends Model
             'grado_alcohol' => 'float',
             'cantidad' => 'integer',
             'impuesto' => 'integer',
+            'contribuyente_id' => 'integer',
             'presentada_en' => 'datetime',
         ];
     }

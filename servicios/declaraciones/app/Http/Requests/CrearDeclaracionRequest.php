@@ -6,6 +6,12 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class CrearDeclaracionRequest extends FormRequest
 {
+    // Solo declara un contribuyente. Un funcionario recibe 403.
+    public function authorize(): bool
+    {
+        return $this->attributes->get('usuario')->contribuyenteId !== null;
+    }
+
     public function rules(): array
     {
         // Definición de reglas de validación para los campos de la declaración.
