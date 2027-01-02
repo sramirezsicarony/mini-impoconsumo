@@ -1,19 +1,40 @@
+//Crea una aplicación Express que actúa como un
+// gateway para varios servicios, manejando autenticación, 
+// límites de uso y enrutamiento de solicitudes.
+
+// El gateway recibe solicitudes de los clientes y las reenvía 
+// a los servicios correspondientes.
+
+// Se asegura de que cada solicitud tenga un ID único,
+// aplica límites de uso para evitar abusos, y verifica tokens JWT 
+// para autenticación antes de permitir el acceso a los servicios.
 import { randomUUID } from 'node:crypto';
+
+// Lee la llave pública desde un archivo para verificar tokens JWT.
 import { readFileSync } from 'node:fs';
 import express from 'express';
+
+//Cuenta solicitudes por minuto y responde con 429 si se excede el límite.
 import { rateLimit } from 'express-rate-limit';
+// Importa middleware para limitar la tasa de solicitudes 
+// y para crear un proxy HTTP.
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import jwt from 'jsonwebtoken';
+
+
 
 export function crearApp({ servicios, rutaLlavePublica, limitePorMinuto = 60, limiteLogin = 10 }) {
   const app = express();
   app.disable('x-powered-by');
+
 
   app.get('/health', (req, res) => res.json({ estado: 'ok' }));
 
   // 1. ID de la solicitud. Siempre lo pone el Gateway, aunque el cliente mande otro.
   app.use((req, res, next) => {
     const inicio = Date.now();
+    //Crea el ID de la solicitud y lo agrega a
+    //  los encabezados de la solicitud y la respuesta.
     req.id = `req-${randomUUID()}`;
     req.headers['x-request-id'] = req.id;
     res.setHeader('X-Request-Id', req.id);
@@ -76,9 +97,11 @@ export function crearApp({ servicios, rutaLlavePublica, limitePorMinuto = 60, li
   });
 
   const aDeclaraciones = enviarA(servicios.declaraciones);
+  const aTornaguias = enviarA(servicios.tornaguias);
   app.use((req, res, next) => {
     if (/^\/api\/v1\/(auth|usuarios)(\/|$)/.test(req.path)) return aUsuarios(req, res, next);
     if (/^\/api\/v1\/declaraciones(\/|$)/.test(req.path)) return aDeclaraciones(req, res, next);
+    if (/^\/api\/v1\/tornaguias(\/|$)/.test(req.path)) return aTornaguias(req, res, next);
     res.status(404).json({ message: 'No encontrado.' });
   });
 

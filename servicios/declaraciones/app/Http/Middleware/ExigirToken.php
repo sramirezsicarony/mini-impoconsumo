@@ -19,6 +19,9 @@ class ExigirToken
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Obtiene el token del encabezado Authorization: Bearer <token>
+        // Si no hay token, lanza AuthenticationException, que el sistema 
+        //convierte en 401.
         $token = $request->bearerToken() ?? throw new AuthenticationException;
         $ruta = config('jwt.llave_publica');
 

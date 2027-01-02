@@ -41,7 +41,7 @@ const eco = (nombre) => (req, res) => {
 let servicios;
 let url;
 before(async () => {
-  servicios = { usuarios: await encender(eco('usuarios')), declaraciones: await encender(eco('declaraciones')) };
+  servicios = { usuarios: await encender(eco('usuarios')), declaraciones: await encender(eco('declaraciones')), tornaguias: await encender(eco('tornaguias')) };
   url = await encender(crearApp({ servicios, rutaLlavePublica, limitePorMinuto: 1000, limiteLogin: 3 }));
 });
 after(() => abiertos.forEach((servidor) => servidor.close()));
@@ -71,6 +71,7 @@ test('envía cada ruta a su servicio, con la dirección completa y el token', as
   assert.equal(declaraciones.autorizacion, `Bearer ${valido}`);
 
   assert.equal((await (await pedir('/api/v1/auth/yo', valido)).json()).nombre, 'usuarios');
+  assert.equal((await (await pedir('/api/v1/tornaguias/TOR-1', valido)).json()).nombre, 'tornaguias');
   assert.equal((await pedir('/api/v1/otra', valido)).status, 404);
 });
 

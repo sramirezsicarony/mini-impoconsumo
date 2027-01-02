@@ -6,6 +6,7 @@ use App\Enums\EstadoDeclaracion;
 use App\Models\Declaracion;
 use App\Servicios\PresentarDeclaracion;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Context;
 
 class CalcularPendientes extends Command
 {
@@ -24,6 +25,9 @@ class CalcularPendientes extends Command
         $listas = 0;
 
         foreach ($pendientes as $declaracion) {
+            // Recupera el ID de cuando se presentó, para seguir el mismo trámite en los logs.
+            Context::add('solicitud_id', $declaracion->solicitud_id);
+
             // Si la tarifa sigue sin responder, se deja para el siguiente minuto.
             if (! $servicio->completarImpuesto($declaracion)) {
                 break;

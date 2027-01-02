@@ -4,9 +4,11 @@ namespace App\Servicios;
 
 use App\Contribuyentes\ConsultaDeContribuyentes;
 use App\Enums\EstadoDeclaracion;
+use App\Eventos\Outbox;
 use App\Models\Declaracion;
 use App\Tarifas\ProveedorDeTarifas;
 use App\Tarifas\TarifaNoDisponible;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -16,6 +18,7 @@ class PresentarDeclaracion
     public function __construct(
         private ProveedorDeTarifas $tarifas,
         private ConsultaDeContribuyentes $contribuyentes,
+        private Outbox $outbox,
     ) {}
 
     public function presentar(Declaracion $declaracion): Declaracion
@@ -28,16 +31,21 @@ class PresentarDeclaracion
 
         // Se consulta fuera de la transacción: si tarda, la base no queda bloqueada.
         $impuesto = $this->calcularImpuesto($declaracion);
-
+        // Si no hay tarifa, se deja en borrador y se intenta completar después.
         return DB::transaction(function () use ($declaracion, $impuesto) {
-            // Bloquea la fila y vuelve a mirar el estado, por si llegaron dos solicitudes a la vez.
+            // Bloquea la fila y vuelve a mirar el estado, 
+            // por si llegaron dos solicitudes a la vez.
             $actual = Declaracion::lockForUpdate()->findOrFail($declaracion->id);
             $this->exigirBorrador($actual);
 
             $actual->estado = EstadoDeclaracion::Presentada;
             $actual->presentada_en = now();
             $actual->impuesto = $impuesto;
+            $actual->solicitud_id = Context::get('solicitud_id');
             $actual->save();
+
+            // PENDIENTE: lo escribe Santiago. Guardar aquí el aviso, solo si ya hay impuesto.
+            // Reglas, en tests/Feature/OutboxTest.php.
 
             return $actual;
         });
@@ -59,6 +67,8 @@ class PresentarDeclaracion
             if ($actual->impuesto === null) {
                 $actual->impuesto = $impuesto;
                 $actual->save();
+
+                // PENDIENTE: lo escribe Santiago. Ahora sí hay impuesto: guardar el aviso.
             }
         });
 

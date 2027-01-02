@@ -4,6 +4,7 @@ const app = crearApp({
   servicios: {
     usuarios: process.env.URL_USUARIOS,
     declaraciones: process.env.URL_DECLARACIONES,
+    tornaguias: process.env.URL_TORNAGUIAS,
   },
   rutaLlavePublica: process.env.JWT_LLAVE_PUBLICA,
   limitePorMinuto: Number(process.env.LIMITE_POR_MINUTO ?? 60),
